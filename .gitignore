@@ -1,0 +1,9 @@
+target/
+node_modules/
+.wrangler/
+.dev.vars*
+.env*
+*.db
+*.db-shm
+*.db-wal
+.DS_Store

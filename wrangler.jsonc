@@ -1,0 +1,38 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "inventory-api",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-24",
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    {
+      "pattern": "demo.jfunk42.com",
+      "custom_domain": true,
+    },
+  ],
+  "containers": [
+    {
+      "class_name": "InventoryContainer",
+      "scheduling_policy": "durable_object",
+      "images": { "base": { "dockerfile": "./Dockerfile" } },
+    },
+  ],
+  "durable_objects": {
+    "bindings": [
+      { "name": "INVENTORY_CONTAINER", "class_name": "InventoryContainer" },
+    ],
+  },
+  "exports": {
+    "InventoryContainer": { "type": "durable-object", "storage": "sqlite" },
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "inventory-api",
+      "database_id": "fa8a6d08-7d83-4cca-95c1-ba813348cb7e",
+      "migrations_dir": "migrations",
+    },
+  ],
+  "observability": { "enabled": true },
+}

@@ -1,0 +1,7 @@
+.git
+node_modules
+target
+.wrangler
+.env*
+.dev.vars*
+*.db*
