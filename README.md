@@ -224,6 +224,13 @@ Complete the initial Worker/secret setup above, then use the manual
 **Deploy Cloudflare** workflow. Deployment is not triggered automatically by pushes.
 GitHub deployment secrets must be configured separately.
 
+If Cloudflare authorization is restricted to a local network, the manual
+**Build container artifact** workflow builds the same Dockerfile without
+Cloudflare credentials and retains a compressed Docker image for one day.
+An authorized local operator can push that image to the Cloudflare registry
+and deploy it using Wrangler's prebuilt container image configuration.
+The artifact does not contain deployment credentials.
+
 ## Contract regeneration
 
 The checked-in `contracts.json` contains selected field names/types, plus
