@@ -5,18 +5,18 @@ and gown-discovery records.
 
 **Live API:** `https://demo.jfunk42.com/inventory_api/`
 
-**Deployment status (original inventory release):** Deployed on Cloudflare Containers with the `inventory-api`
-D1 database and migration `0001_inventory.sql`. Hosted CRUD checks passed for all
-13 resources, including authentication, optimistic locking, foreign keys, stock
-reports, duplication, and persistence after the container inactivity interval.
-All test records were removed. Only `/inventory_api/` and its documented routes
-respond on the new Worker custom domain; unrelated paths return 404.
-Existing websites and services are unchanged.
-The gown-discovery additions below are repository changes, not a claim that the
-live deployment has been upgraded. They require migration `0002_gown_discovery.sql`
-and an application deployment.
+**Deployment status (2026-12-01):** Deployed on Cloudflare Containers with the
+`inventory-api` D1 database and migrations `0001_inventory.sql` and
+`0002_gown_discovery.sql`. Live health, authentication and all six new discovery
+resource reads were verified. The bridal demo now uses persistent showroom
+companies/locations and inventory-backed descriptions, fabric, colors and trim;
+its original stock quantities were preserved. The original 13-resource release
+also passed hosted CRUD, locking, foreign-key and stock-workflow checks.
+Only `/inventory_api/` and its documented routes respond on this Worker;
+the separate `/bridal/*` route serves the storefronts. Existing websites and
+unrelated services are unchanged.
 Credentials remain outside Git. This workspace's API token is stored in the
-protected `../../.config/cloudflare/inventory-api.env` file, not in the repository.
+protected `~/.config/cloudflare/inventory-api.env` file, not in the repository.
 
 ## Architecture
 
