@@ -2,6 +2,8 @@ package com.jamesfunk.inventory;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeParseException;
 import java.util.Iterator;
 import java.util.Map;
 import java.util.Set;
@@ -34,7 +36,9 @@ final class Catalog {
           "upchargePrice",
           "upchargeCost",
           "inventoryCost",
-          "retailFactor");
+          "retailFactor",
+          "wholesaleLeadTime",
+          "customerPadding");
 
   static JsonNode contract(String resource) {
     JsonNode contract = CONTRACTS.get(resource);
@@ -81,6 +85,7 @@ final class Catalog {
       if (!valid) {
         throw new ApiException(400, "Invalid type for " + key + ": expected " + type.asText());
       }
+      validateField(key, value, contract.path("fieldSchemas").path(key));
       if (filter && value.isContainerNode()) {
         throw new ApiException(400, "Only scalar fields can be filtered");
       }
@@ -96,6 +101,45 @@ final class Catalog {
         }
         if (value.isIntegralNumber() && value.longValue() <= 0) {
           throw new ApiException(400, required.asText() + " must be positive");
+        }
+      }
+      if (resource.equals("locations")
+          && body.hasNonNull("latitude") != body.hasNonNull("longitude")) {
+        throw new ApiException(400, "latitude and longitude must both be supplied or both be null");
+      }
+    }
+  }
+
+  private static void validateField(String key, JsonNode value, JsonNode schema) {
+    if (schema.isMissingNode()) return;
+    if (schema.has("enum")) {
+      boolean found = false;
+      for (JsonNode option : schema.path("enum")) {
+        if (option.equals(value)) found = true;
+      }
+      if (!found) throw new ApiException(400, "Invalid value for " + key);
+    }
+    if (schema.path("format").asText().equals("int32") && !value.canConvertToInt()) {
+      throw new ApiException(400, key + " must be a 32-bit integer");
+    }
+    if (schema.path("format").asText().equals("date-time")) {
+      try {
+        OffsetDateTime.parse(value.asText());
+      } catch (DateTimeParseException e) {
+        throw new ApiException(400, key + " must be an ISO 8601 date-time with an offset");
+      }
+    }
+    if (value.isNumber()
+        && ((schema.has("minimum")
+                && value.decimalValue().compareTo(schema.path("minimum").decimalValue()) < 0)
+            || (schema.has("maximum")
+                && value.decimalValue().compareTo(schema.path("maximum").decimalValue()) > 0))) {
+      throw new ApiException(400, "Out-of-range value for " + key);
+    }
+    if (value.isArray() && schema.has("items")) {
+      for (JsonNode element : value) {
+        if (!element.isTextual()) {
+          throw new ApiException(400, key + " must contain strings");
         }
       }
     }

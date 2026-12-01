@@ -18,13 +18,15 @@ final class SqliteDatabase implements Database {
       statement.execute("PRAGMA foreign_keys = ON");
       statement.execute("PRAGMA busy_timeout = 5000");
     }
-    try (var stream = getClass().getResourceAsStream("/migrations/0001_inventory.sql")) {
-      if (stream == null) {
-        throw new IllegalStateException("Missing database migration");
-      }
-      String migration = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
-      try (var statement = connection.createStatement()) {
-        statement.executeUpdate(migration);
+    for (String file : List.of("0001_inventory.sql", "0002_gown_discovery.sql")) {
+      try (var stream = getClass().getResourceAsStream("/migrations/" + file)) {
+        if (stream == null) {
+          throw new IllegalStateException("Missing database migration: " + file);
+        }
+        String migration = new String(stream.readAllBytes(), StandardCharsets.UTF_8);
+        try (var statement = connection.createStatement()) {
+          statement.executeUpdate(migration);
+        }
       }
     }
   }

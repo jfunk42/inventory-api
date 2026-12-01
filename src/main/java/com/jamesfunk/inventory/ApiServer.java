@@ -255,7 +255,8 @@ final class ApiServer implements AutoCloseable {
                 <p><a href="openapi.json">OpenAPI specification</a> &middot; <a href="health">Health</a></p>
                 <p>Resources: items, vendors, departments, colorGroups, sizeGroups, sizes, itemPictures,
                 itemItemAttributes, itemTransferRequests, purchaseOrders, purchaseOrderItems,
-                receivingVouchers, receivingVoucherItems.</p>
+                receivingVouchers, receivingVoucherItems, companies, locations, contacts,
+                itemInterests, itemAddOns, leadTimes.</p>
                 <p>All data endpoints require your API token. Do not put credentials in URLs.</p>
                 <pre>curl -H "token: $INVENTORY_API_TOKEN" \\
                   https://demo.jfunk42.com/inventory_api/api/items
@@ -269,6 +270,13 @@ final class ApiServer implements AutoCloseable {
                 <p>Complete receiving with PUT /api/receivingVouchers/{id}/complete and {"version":N}.
                 Approve a transfer by updating status to "approved". Both stock changes are atomic.
                 Completed vouchers and approved transfers are immutable.</p>
+                <p>Gown discovery: POST /api/items/list?inStockOnly=true with sample, size, color,
+                retailerId, vendorId, departmentId, priceMoreThan and priceLessThan filters.
+                Prices use exclusive bounds on currentPrice, falling back to salePrice then regularPrice.
+                Sample stock is not a guarantee of try-on availability.</p>
+                <p>Locations store addresses and paired latitude/longitude coordinates, with one location
+                per company. Match item retailerId to company retailerId, then location companyId to
+                company id. Data endpoints are private: keep the API token on your backend.</p>
                 </html>
                 """;
   }

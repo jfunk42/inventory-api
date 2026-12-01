@@ -11,7 +11,8 @@ import java.util.Set;
 
 final class InventoryService {
   private final Database database;
-  private static final Set<String> SEARCH_FIELDS = Set.of("name", "description", "vendorItemName");
+  private static final Set<String> SEARCH_FIELDS =
+      Set.of("name", "description", "vendorItemName", "fabric", "trim");
 
   InventoryService(Database database) {
     this.database = database;
@@ -118,6 +119,39 @@ final class InventoryService {
       List<Object> extraParams) {
     JsonNode contract = Catalog.contract(resource);
     Catalog.validate(resource, filter, true);
+    filter = filter.deepCopy();
+    StringBuilder discoveryWhere = new StringBuilder(extra);
+    List<Object> discoveryParams = new ArrayList<>(extraParams);
+    if (options.containsKey("inStockOnly") && !resource.equals("items")) {
+      throw new ApiException(400, "inStockOnly is only supported for items");
+    }
+    if (resource.equals("items")) {
+      String inStock = options.get("inStockOnly");
+      if (inStock != null && !Set.of("true", "false").contains(inStock)) {
+        throw new ApiException(400, "inStockOnly must be true or false");
+      }
+      if ("true".equals(inStock)) discoveryWhere.append(" AND quantityOnHand > 0");
+      JsonNode lower = filter.remove("priceMoreThan");
+      JsonNode upper = filter.remove("priceLessThan");
+      for (JsonNode bound : new JsonNode[] {lower, upper}) {
+        if (bound != null && (bound.isNull() || !bound.canConvertToInt() || bound.intValue() < 0)) {
+          throw new ApiException(400, "Price bounds must be non-negative 32-bit integers");
+        }
+      }
+      if (lower != null && upper != null && lower.intValue() >= upper.intValue()) {
+        throw new ApiException(400, "priceMoreThan must be less than priceLessThan");
+      }
+      String price =
+          "coalesce(json_extract(data, '$.currentPrice'), json_extract(data, '$.salePrice'), json_extract(data, '$.regularPrice'))";
+      if (lower != null) {
+        discoveryWhere.append(" AND ").append(price).append(" > ?");
+        discoveryParams.add(lower.intValue());
+      }
+      if (upper != null) {
+        discoveryWhere.append(" AND ").append(price).append(" < ?");
+        discoveryParams.add(upper.intValue());
+      }
+    }
     int page = integerOption(options, "page", 1, Integer.MAX_VALUE);
     int size = integerOption(options, "size", 500, 500);
     String sort = options.getOrDefault("sortField", "id");
@@ -149,8 +183,8 @@ final class InventoryService {
                 params.add(sqlValue(value));
               }
             });
-    where.append(extra);
-    params.addAll(extraParams);
+    where.append(discoveryWhere);
+    params.addAll(discoveryParams);
     List<Object> pageParams = new ArrayList<>(params);
     pageParams.add(size);
     pageParams.add(((long) page - 1) * size);

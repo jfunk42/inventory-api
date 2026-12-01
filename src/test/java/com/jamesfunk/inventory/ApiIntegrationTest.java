@@ -80,6 +80,34 @@ class ApiIntegrationTest {
     return create(resource, body).path("id").longValue();
   }
 
+  @Test
+  void gownDescriptorsPersistAndCombineWithExistingSearchFilters() throws Exception {
+    ObjectNode gown =
+        create(
+            "items",
+            "{\"name\":\"Luna\",\"description\":\"Botanical gown\",\"color\":\"Ivory\","
+                + "\"fabric\":\"Silk satin\",\"trim\":\"Pearl beading\",\"sample\":true,"
+                + "\"quantityOnHand\":2}");
+    create("items", "{\"name\":\"Other\",\"fabric\":\"Tulle\",\"trim\":\"Pearl beading\"}");
+    Reply found =
+        request(
+            "POST",
+            "/api/items/list?inStockOnly=true",
+            "{\"description\":\"botanical\",\"fabric\":\"SATIN\",\"trim\":\"pearl\","
+                + "\"color\":\"Ivory\",\"sample\":true}");
+    assertEquals(200, found.status);
+    assertEquals(1, found.json.path("total").intValue());
+    assertEquals(gown.path("id"), found.json.path("result").get(0).path("id"));
+    Reply updated =
+        request(
+            "PUT",
+            "/api/items/" + gown.path("id").longValue(),
+            "{\"version\":1,\"fabric\":\"Crepe\",\"trim\":\"\"}");
+    assertEquals(200, updated.status);
+    assertEquals("Crepe", read("items", gown.path("id").longValue()).path("fabric").asText());
+    assertEquals(400, request("POST", "/api/items", "{\"name\":\"Invalid\",\"fabric\":42}").status);
+  }
+
   @ParameterizedTest
   @ValueSource(
       strings = {
@@ -95,7 +123,13 @@ class ApiIntegrationTest {
         "purchaseOrders",
         "purchaseOrderItems",
         "receivingVouchers",
-        "receivingVoucherItems"
+        "receivingVoucherItems",
+        "companies",
+        "locations",
+        "contacts",
+        "itemInterests",
+        "itemAddOns",
+        "leadTimes"
       })
   void everyResourceSupportsCrudAndVersionConflicts(String resource) throws Exception {
     long vendor = id("vendors", "{\"name\":\"Vendor\",\"code\":\"V1\"}");
@@ -123,6 +157,30 @@ class ApiIntegrationTest {
                   + ",\"inventoryItemId\":"
                   + item
                   + "}";
+          case "companies" -> "{\"name\":\"Showroom\",\"retailerId\":\"showroom-1\"}";
+          case "locations" ->
+              "{\"companyId\":"
+                  + id("companies", "{\"name\":\"Showroom\",\"retailerId\":\"showroom-1\"}")
+                  + ",\"name\":\"Main\",\"address1\":\"1 Main St\",\"city\":\"Denver\",\"country\":\"US\","
+                  + "\"latitude\":39.7392,\"longitude\":-104.9903}";
+          case "contacts" ->
+              "{\"typeId\":1,\"firstName\":\"Bride\",\"eventType\":\"WEDDING\",\"eventDate\":\"2027-06-01T00:00:00Z\"}";
+          case "itemInterests" ->
+              "{\"contactId\":"
+                  + id("contacts", "{\"typeId\":1}")
+                  + ",\"itemId\":"
+                  + item
+                  + ",\"triedOn\":false,\"notes\":\"Shortlisted\"}";
+          case "itemAddOns" ->
+              "{\"itemId\":"
+                  + item
+                  + ",\"addOnId\":1,\"description\":\"Sleeves\",\"upchargePrice\":125.5}";
+          case "leadTimes" ->
+              "{\"name\":\"Standard\",\"itemId\":"
+                  + item
+                  + ",\"vendorId\":"
+                  + vendor
+                  + ",\"wholesaleLeadTime\":16,\"customerPadding\":4,\"calculatedDeliveryDate\":\"2027-04-01T00:00:00Z\"}";
           default -> throw new AssertionError(resource);
         };
     ObjectNode created = create(resource, body);
@@ -224,6 +282,163 @@ class ApiIntegrationTest {
     id("items", "{\"name\":\"Gown\",\"vendorId\":" + vendor + "}");
     assertEquals(409, request("DELETE", "/api/vendors/" + vendor + "?version=1", null).status);
     assertEquals(200, request("GET", "/api/vendors/" + vendor, null).status);
+  }
+
+  @Test
+  void showroomLocationsValidateCoordinatesAndProtectReferences() throws Exception {
+    long company = id("companies", "{\"name\":\"Showroom\",\"retailerId\":\"store-01\"}");
+    String address =
+        "{\"companyId\":"
+            + company
+            + ",\"name\":\"Denver\",\"address1\":\"1 Main St\",\"city\":\"Denver\",\"country\":\"US\"";
+    for (String coordinates :
+        new String[] {
+          ",\"latitude\":91,\"longitude\":0}",
+          ",\"latitude\":0,\"longitude\":-181}",
+          ",\"latitude\":39.7}",
+          ",\"longitude\":null,\"latitude\":0}",
+          ",\"latitude\":\"39.7\",\"longitude\":-104.9}"
+        }) {
+      assertEquals(400, request("POST", "/api/locations", address + coordinates).status);
+    }
+    long location = id("locations", address + ",\"latitude\":90,\"longitude\":-180}");
+    assertEquals(409, request("DELETE", "/api/companies/" + company + "?version=1", null).status);
+    assertEquals(
+        409,
+        request("POST", "/api/companies", "{\"name\":\"Duplicate\",\"retailerId\":\"store-01\"}")
+            .status);
+    assertEquals(409, request("POST", "/api/locations", address + "}").status);
+    assertEquals(
+        409,
+        request("PUT", "/api/locations/" + location, "{\"version\":1,\"companyId\":999}").status);
+    assertEquals(
+        400,
+        request("PUT", "/api/locations/" + location, "{\"version\":1,\"latitude\":null}").status);
+    Reply moved = request("PUT", "/api/locations/" + location, "{\"version\":1,\"latitude\":-90}");
+    assertEquals(200, moved.status);
+    assertEquals(-180, moved.json.path("longitude").intValue());
+    assertEquals(
+        200,
+        request(
+                "PUT",
+                "/api/locations/" + location,
+                "{\"version\":2,\"latitude\":null,\"longitude\":null}")
+            .status);
+    assertEquals(
+        1,
+        request("POST", "/api/locations/list", "{\"companyId\":" + company + "}")
+            .json
+            .path("total")
+            .intValue());
+  }
+
+  @Test
+  void bridalRecordsValidateUpstreamTypesAndForeignKeys() throws Exception {
+    for (String body :
+        new String[] {
+          "{}",
+          "{\"typeId\":2147483648}",
+          "{\"typeId\":1,\"eventType\":\"BRIDAL\"}",
+          "{\"typeId\":1,\"eventDate\":\"2027-06-01\"}",
+          "{\"typeId\":1,\"eventDate\":\"not-a-date\"}",
+          "{\"typeId\":1,\"paymentProfileMaskedAcctNumber\":\"1234\"}"
+        }) {
+      assertEquals(400, request("POST", "/api/contacts", body).status, body);
+    }
+    assertEquals(
+        400, request("POST", "/api/companies", "{\"name\":\"Store\",\"retailerId\":1}").status);
+    long contact = id("contacts", "{\"typeId\":1,\"eventType\":\"WEDDING\"}");
+    long item = id("items", "{\"name\":\"Gown\",\"sample\":true}");
+    assertEquals(
+        409,
+        request("POST", "/api/itemInterests", "{\"contactId\":999,\"itemId\":" + item + "}")
+            .status);
+    assertEquals(409, request("POST", "/api/itemAddOns", "{\"itemId\":999,\"addOnId\":1}").status);
+    assertEquals(
+        409, request("POST", "/api/leadTimes", "{\"name\":\"Invalid\",\"vendorId\":999}").status);
+    assertEquals(
+        400,
+        request("POST", "/api/leadTimes", "{\"name\":\"Invalid\",\"wholesaleLeadTime\":-1}")
+            .status);
+    assertEquals(
+        400,
+        request(
+                "POST",
+                "/api/itemInterests",
+                "{\"contactId\":" + contact + ",\"itemId\":" + item + ",\"retailerIds\":[123]}")
+            .status);
+    long interest =
+        id(
+            "itemInterests",
+            "{\"contactId\":"
+                + contact
+                + ",\"itemId\":"
+                + item
+                + ",\"triedOn\":false,\"retailerIds\":[\"store-01\"]}");
+    assertEquals(
+        200,
+        request("PUT", "/api/itemInterests/" + interest, "{\"version\":1,\"triedOn\":true}")
+            .status);
+    assertTrue(read("itemInterests", interest).path("triedOn").asBoolean());
+    assertEquals(
+        1,
+        request("POST", "/api/itemInterests/list", "{\"contactId\":" + contact + "}").json.size());
+    assertEquals(409, request("DELETE", "/api/contacts/" + contact + "?version=1", null).status);
+    assertEquals(409, request("DELETE", "/api/items/" + item + "?version=1", null).status);
+    assertEquals(
+        409,
+        request("PUT", "/api/itemInterests/" + interest, "{\"version\":2,\"itemId\":999}").status);
+    assertEquals(item, read("itemInterests", interest).path("itemId").longValue());
+  }
+
+  @Test
+  void gownDiscoveryCombinesPriceStockSampleAndRetailerFilters() throws Exception {
+    String common =
+        "\"sample\":true,\"size\":\"12\",\"color\":\"Ivory\",\"retailerId\":\"store-01\"";
+    long gown =
+        id(
+            "items",
+            "{\"name\":\"Gown\","
+                + common
+                + ",\"quantityOnHand\":1,\"regularPrice\":2000,\"salePrice\":1400.5}");
+    id(
+        "items",
+        "{\"name\":\"Boundary\"," + common + ",\"quantityOnHand\":1,\"currentPrice\":1500}");
+    id("items", "{\"name\":\"No stock\"," + common + ",\"currentPrice\":1400}");
+    id("items", "{\"name\":\"No price\"," + common + ",\"quantityOnHand\":1}");
+    id(
+        "items",
+        "{\"name\":\"Not a sample\",\"sample\":false,\"quantityOnHand\":1,\"currentPrice\":1400}");
+    id(
+        "items",
+        "{\"name\":\"Other store\",\"sample\":true,\"quantityOnHand\":1,\"currentPrice\":1400,\"retailerId\":\"store-02\"}");
+    String filter = "{" + common + ",\"priceMoreThan\":1300,\"priceLessThan\":1500}";
+    Reply found = request("POST", "/api/items/list?inStockOnly=true", filter);
+    assertEquals(200, found.status);
+    assertEquals(1, found.json.path("total").intValue());
+    assertEquals(gown, found.json.path("result").get(0).path("id").longValue());
+    assertEquals(
+        2,
+        request("POST", "/api/items/list?inStockOnly=false", filter).json.path("total").intValue());
+    assertEquals(
+        5, request("GET", "/api/items?inStockOnly=true", null).json.path("total").intValue());
+    assertEquals(
+        0,
+        request("POST", "/api/items/list", "{\"priceLessThan\":0}").json.path("total").intValue());
+    for (String invalid :
+        new String[] {
+          "{\"priceMoreThan\":1500,\"priceLessThan\":1500}",
+          "{\"priceMoreThan\":1600,\"priceLessThan\":1500}",
+          "{\"priceLessThan\":-1}",
+          "{\"priceMoreThan\":null}",
+          "{\"priceLessThan\":2147483648}",
+          "{\"priceLessThan\":1500.5}",
+          "{\"priceMoreThan\":\"0 OR 1=1\"}"
+        }) {
+      assertEquals(400, request("POST", "/api/items/list", invalid).status, invalid);
+    }
+    assertEquals(400, request("POST", "/api/items/list?inStockOnly=yes", "{}").status);
+    assertEquals(400, request("GET", "/api/contacts?inStockOnly=true", null).status);
   }
 
   @Test

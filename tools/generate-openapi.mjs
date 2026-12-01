@@ -64,21 +64,59 @@ const request = (schema) => ({
   content: { "application/json": { schema } },
 });
 const paths = {};
+const resourceDescriptions = {
+  items:
+    "BridalLive Item fields with optional local string extensions fabric and trim. These descriptors are not upstream attribute IDs. Existing color and color2 remain unchanged.",
+  companies:
+    "Selected BridalLive Company showroom fields. Local collection CRUD; upstream exposes GET /api/company, not this multi-showroom collection. retailerId is a unique string, not Company.id.",
+  contacts:
+    "Minimal BridalLive Contact fields, including required typeId and the upstream eventType enum. No CRM, POS, appointment or payment-profile subsystem.",
+  itemInterests:
+    "BridalLive ItemInterest scalar fields and retailerIds. contactId and itemId are local required foreign keys. Nested contact, sizeGroup, sizes and favorites are not stored.",
+  itemAddOns:
+    "BridalLive ItemAddOn fields. Local standalone CRUD; upstream does not expose a matching standalone collection. addOnId is an opaque upstream identifier, not a local catalog foreign key.",
+  leadTimes:
+    "BridalLive LeadTime scalar fields and retailerIds. Local standalone CRUD; upstream does not expose a matching standalone collection. Nested item is omitted. Stored delivery guidance only: no automatic calculation or guarantee.",
+  locations:
+    "Local extension, not a BridalLive model. One location per company, linked by companyId (not retailerId). Coordinates are optional but must be provided or cleared together, in WGS84 decimal degrees. No geocoding or distance search.",
+};
 for (const [resource, contract] of Object.entries(contracts)) {
   const name = contract.schemaName;
   const properties = Object.fromEntries(
     Object.entries(contract.fields).map(([key, type]) => [
       key,
-      { type, ...(type === "array" ? { items: {} } : {}), nullable: true },
+      {
+        type,
+        ...(type === "array" ? { items: {} } : {}),
+        ...contract.fieldSchemas?.[key],
+        nullable: true,
+      },
     ]),
   );
-  schemas[name] = { type: "object", properties };
+  schemas[name] = {
+    type: "object",
+    properties,
+    ...(resourceDescriptions[resource]
+      ? {
+          description: resourceDescriptions[resource],
+          "x-upstream-required": contract.upstreamRequired,
+        }
+      : {}),
+  };
   const writable = Object.fromEntries(
     Object.entries(properties)
       .filter(([key]) => !managed.has(key) && !readonly.has(key))
       .map(([key, value]) => [
         key,
-        { ...value, nullable: !contract.required.includes(key) },
+        {
+          ...value,
+          nullable: !contract.required.includes(key),
+          ...(contract.fieldSchemas &&
+          contract.required.includes(key) &&
+          value.type === "integer"
+            ? { minimum: 1 }
+            : {}),
+        },
       ]),
   );
   schemas[`${name}Create`] = {
@@ -115,7 +153,13 @@ for (const [resource, contract] of Object.entries(contracts)) {
     get: {
       tags: [resource],
       summary: "List records",
-      parameters: listParams,
+      parameters:
+        resource === "items"
+          ? [
+              ...listParams,
+              parameter("inStockOnly", "query", { type: "boolean" }),
+            ]
+          : listParams,
       responses: { 200: response(ref(`${name}List`)), ...errors },
     },
     post: {
@@ -130,15 +174,36 @@ for (const [resource, contract] of Object.entries(contracts)) {
       tags: [resource],
       summary: "Filter and paginate records",
       description:
-        "Scalar filters match exactly, except name, description, and vendorItemName use case-insensitive substring matching. Pages are 1-based.",
-      parameters: listParams,
+        "Scalar filters match exactly, except name, description, vendorItemName, fabric, and trim use case-insensitive substring matching. Pages are 1-based." +
+        (resource === "items"
+          ? " priceMoreThan and priceLessThan are exclusive non-negative int32 bounds on currentPrice, falling back to salePrice then regularPrice; items without any price are excluded when a bound is supplied. inStockOnly=true requires quantityOnHand > 0. sample=true and stock do not confirm try-on availability."
+          : ""),
+      parameters:
+        resource === "items"
+          ? [
+              ...listParams,
+              parameter("inStockOnly", "query", { type: "boolean" }),
+            ]
+          : listParams,
       requestBody: request({
         type: "object",
         additionalProperties: false,
         properties: Object.fromEntries(
-          Object.entries(properties).filter(
-            ([, value]) => !["object", "array"].includes(value.type),
-          ),
+          Object.entries(properties)
+            .filter(([, value]) => !["object", "array"].includes(value.type))
+            .map(([key, value]) => [
+              key,
+              resource === "items" &&
+              ["priceMoreThan", "priceLessThan"].includes(key)
+                ? {
+                    ...value,
+                    format: "int32",
+                    minimum: 0,
+                    maximum: 2147483647,
+                    nullable: false,
+                  }
+                : value,
+            ]),
         ),
       }),
       responses: { 200: response(ref(`${name}List`)), ...errors },
@@ -256,7 +321,7 @@ const document = {
     title: "Inventory API",
     version: "1.0.0",
     description:
-      "Standalone Java inventory CRUD API for inventory, purchasing, receiving, and stock transfers. Completed receiving vouchers and approved transfers are immutable. Authentication uses a deployment-specific token.",
+      "Standalone Java inventory CRUD API for inventory, purchasing, receiving, stock transfers and gown-discovery records. Selected BridalLive interface fields are reused; local CRUD routes and Location are documented extensions, not full upstream parity. Completed receiving vouchers and approved transfers are immutable. Authentication uses a deployment-specific backend token, not per-customer or per-retailer authorization.",
   },
   servers: [{ url: "/inventory_api" }],
   security: [{ token: [] }, { bearer: [] }],

@@ -97,7 +97,9 @@
       "vendorMarketplaceId": "integer",
       "vendorName": "string",
       "vendorWebAddress": "string",
-      "version": "integer"
+      "version": "integer",
+      "fabric": "string",
+      "trim": "string"
     },
     "arrayList": false
   },
@@ -581,5 +583,775 @@
       "version": "integer"
     },
     "arrayList": true
+  },
+  "companies": {
+    "schemaName": "Company",
+    "required": [
+      "name",
+      "retailerId"
+    ],
+    "fields": {
+      "address1": "string",
+      "address2": "string",
+      "city": "string",
+      "createdByUser": "string",
+      "createdDate": "string",
+      "emailAddress": "string",
+      "friClose": "string",
+      "friClosed": "boolean",
+      "friOpen": "string",
+      "id": "integer",
+      "modifiedByUser": "string",
+      "modifiedDate": "string",
+      "monClose": "string",
+      "monClosed": "boolean",
+      "monOpen": "string",
+      "name": "string",
+      "phoneNumber": "string",
+      "retailerId": "string",
+      "satClose": "string",
+      "satClosed": "boolean",
+      "satOpen": "string",
+      "state": "string",
+      "status": "string",
+      "sunClose": "string",
+      "sunClosed": "boolean",
+      "sunOpen": "string",
+      "thursClose": "string",
+      "thursClosed": "boolean",
+      "thursOpen": "string",
+      "timeZoneId": "string",
+      "tuesClose": "string",
+      "tuesClosed": "boolean",
+      "tuesOpen": "string",
+      "version": "integer",
+      "websiteAddress": "string",
+      "wedClose": "string",
+      "wedClosed": "boolean",
+      "wedOpen": "string",
+      "zip": "string"
+    },
+    "arrayList": false,
+    "fieldSchemas": {
+      "address1": {
+        "type": "string"
+      },
+      "address2": {
+        "type": "string"
+      },
+      "city": {
+        "type": "string"
+      },
+      "createdByUser": {
+        "type": "string"
+      },
+      "createdDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "emailAddress": {
+        "type": "string"
+      },
+      "friClose": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "friClosed": {
+        "type": "boolean"
+      },
+      "friOpen": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "id": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "modifiedByUser": {
+        "type": "string"
+      },
+      "modifiedDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "monClose": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "monClosed": {
+        "type": "boolean"
+      },
+      "monOpen": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "name": {
+        "type": "string"
+      },
+      "phoneNumber": {
+        "type": "string"
+      },
+      "retailerId": {
+        "type": "string"
+      },
+      "satClose": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "satClosed": {
+        "type": "boolean"
+      },
+      "satOpen": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "state": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "sunClose": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "sunClosed": {
+        "type": "boolean"
+      },
+      "sunOpen": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "thursClose": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "thursClosed": {
+        "type": "boolean"
+      },
+      "thursOpen": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "timeZoneId": {
+        "type": "string"
+      },
+      "tuesClose": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "tuesClosed": {
+        "type": "boolean"
+      },
+      "tuesOpen": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "version": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "websiteAddress": {
+        "type": "string"
+      },
+      "wedClose": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "wedClosed": {
+        "type": "boolean"
+      },
+      "wedOpen": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "zip": {
+        "type": "string"
+      }
+    },
+    "upstreamRequired": []
+  },
+  "contacts": {
+    "schemaName": "Contact",
+    "required": [
+      "typeId"
+    ],
+    "fields": {
+      "address1": "string",
+      "address2": "string",
+      "city": "string",
+      "country": "string",
+      "createdByUser": "string",
+      "createdDate": "string",
+      "emailAddress": "string",
+      "eventDate": "string",
+      "eventType": "string",
+      "firstName": "string",
+      "homePhoneNumber": "string",
+      "id": "integer",
+      "lastName": "string",
+      "mobilePhoneNumber": "string",
+      "modifiedByUser": "string",
+      "modifiedDate": "string",
+      "retailerId": "string",
+      "state": "string",
+      "status": "string",
+      "typeId": "integer",
+      "version": "integer",
+      "workPhoneNumber": "string",
+      "zip": "string"
+    },
+    "arrayList": false,
+    "fieldSchemas": {
+      "address1": {
+        "type": "string"
+      },
+      "address2": {
+        "type": "string"
+      },
+      "city": {
+        "type": "string"
+      },
+      "country": {
+        "type": "string"
+      },
+      "createdByUser": {
+        "type": "string"
+      },
+      "createdDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "emailAddress": {
+        "type": "string"
+      },
+      "eventDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "eventType": {
+        "type": "string",
+        "enum": [
+          "WEDDING",
+          "OTHER",
+          "PROM",
+          "HOMECOMING",
+          "PAGEANT",
+          "BALL",
+          "FORMAL_EVENT",
+          "QUINCE",
+          "UNKNOWN"
+        ]
+      },
+      "firstName": {
+        "type": "string"
+      },
+      "homePhoneNumber": {
+        "type": "string"
+      },
+      "id": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "lastName": {
+        "type": "string"
+      },
+      "mobilePhoneNumber": {
+        "type": "string"
+      },
+      "modifiedByUser": {
+        "type": "string"
+      },
+      "modifiedDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "retailerId": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string"
+      },
+      "status": {
+        "type": "string"
+      },
+      "typeId": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "version": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "workPhoneNumber": {
+        "type": "string"
+      },
+      "zip": {
+        "type": "string"
+      }
+    },
+    "upstreamRequired": [
+      "typeId"
+    ]
+  },
+  "itemInterests": {
+    "schemaName": "ItemInterest",
+    "required": [
+      "contactId",
+      "itemId"
+    ],
+    "fields": {
+      "color": "string",
+      "color2": "string",
+      "color2String": "string",
+      "colorString": "string",
+      "contactId": "integer",
+      "createdByUser": "string",
+      "createdDate": "string",
+      "departmentId": "integer",
+      "departmentName": "string",
+      "id": "integer",
+      "itemId": "integer",
+      "itemName": "string",
+      "itemNumber": "integer",
+      "itemPictureImageUrl": "string",
+      "itemSize": "string",
+      "itemStatus": "string",
+      "modifiedByUser": "string",
+      "modifiedDate": "string",
+      "modifiedDateAfter": "string",
+      "notes": "string",
+      "regularPrice": "number",
+      "retailerId": "string",
+      "retailerIds": "array",
+      "salePrice": "number",
+      "size": "string",
+      "sizeString": "string",
+      "taxCodeId": "integer",
+      "tokenRetailerId": "string",
+      "triedOn": "boolean",
+      "upchargePrice": "number",
+      "vendorCode": "string",
+      "vendorName": "string",
+      "version": "integer"
+    },
+    "arrayList": true,
+    "fieldSchemas": {
+      "color": {
+        "type": "string"
+      },
+      "color2": {
+        "type": "string"
+      },
+      "color2String": {
+        "type": "string"
+      },
+      "colorString": {
+        "type": "string"
+      },
+      "contactId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "createdByUser": {
+        "type": "string"
+      },
+      "createdDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "departmentId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "departmentName": {
+        "type": "string"
+      },
+      "id": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "itemId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "itemName": {
+        "type": "string"
+      },
+      "itemNumber": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "itemPictureImageUrl": {
+        "type": "string"
+      },
+      "itemSize": {
+        "type": "string"
+      },
+      "itemStatus": {
+        "type": "string"
+      },
+      "modifiedByUser": {
+        "type": "string"
+      },
+      "modifiedDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "modifiedDateAfter": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "notes": {
+        "type": "string"
+      },
+      "regularPrice": {
+        "type": "number"
+      },
+      "retailerId": {
+        "type": "string"
+      },
+      "retailerIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "salePrice": {
+        "type": "number"
+      },
+      "size": {
+        "type": "string"
+      },
+      "sizeString": {
+        "type": "string"
+      },
+      "taxCodeId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "tokenRetailerId": {
+        "type": "string"
+      },
+      "triedOn": {
+        "type": "boolean"
+      },
+      "upchargePrice": {
+        "type": "number"
+      },
+      "vendorCode": {
+        "type": "string"
+      },
+      "vendorName": {
+        "type": "string"
+      },
+      "version": {
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "upstreamRequired": []
+  },
+  "itemAddOns": {
+    "schemaName": "ItemAddOn",
+    "required": [
+      "itemId",
+      "addOnId"
+    ],
+    "fields": {
+      "addOnId": "integer",
+      "createdByUser": "string",
+      "createdDate": "string",
+      "default": "boolean",
+      "description": "string",
+      "id": "integer",
+      "itemId": "integer",
+      "modifiedByUser": "string",
+      "modifiedDate": "string",
+      "modifiedDateAfter": "string",
+      "notes": "string",
+      "retailerId": "string",
+      "retailerIds": "array",
+      "sequenceNumber": "integer",
+      "tokenRetailerId": "string",
+      "upchargeCost": "number",
+      "upchargeCostType": "integer",
+      "upchargePrice": "number",
+      "upchargePriceType": "integer",
+      "vendorId": "integer",
+      "version": "integer"
+    },
+    "arrayList": false,
+    "fieldSchemas": {
+      "addOnId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "createdByUser": {
+        "type": "string"
+      },
+      "createdDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "default": {
+        "type": "boolean"
+      },
+      "description": {
+        "type": "string"
+      },
+      "id": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "itemId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "modifiedByUser": {
+        "type": "string"
+      },
+      "modifiedDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "modifiedDateAfter": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "notes": {
+        "type": "string"
+      },
+      "retailerId": {
+        "type": "string"
+      },
+      "retailerIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "sequenceNumber": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "tokenRetailerId": {
+        "type": "string"
+      },
+      "upchargeCost": {
+        "type": "number"
+      },
+      "upchargeCostType": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "upchargePrice": {
+        "type": "number"
+      },
+      "upchargePriceType": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "vendorId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "version": {
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "upstreamRequired": []
+  },
+  "leadTimes": {
+    "schemaName": "LeadTime",
+    "required": [
+      "name"
+    ],
+    "fields": {
+      "calculatedDeliveryDate": "string",
+      "createdByUser": "string",
+      "createdDate": "string",
+      "customerPadding": "integer",
+      "departmentId": "integer",
+      "departmentName": "string",
+      "estimatedDeliveryAfterEventDate": "boolean",
+      "id": "integer",
+      "itemId": "integer",
+      "itemName": "string",
+      "modifiedByUser": "string",
+      "modifiedDate": "string",
+      "modifiedDateAfter": "string",
+      "name": "string",
+      "retailerId": "string",
+      "retailerIds": "array",
+      "tokenRetailerId": "string",
+      "vendorId": "integer",
+      "version": "integer",
+      "wholesaleLeadTime": "integer"
+    },
+    "arrayList": false,
+    "fieldSchemas": {
+      "calculatedDeliveryDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "createdByUser": {
+        "type": "string"
+      },
+      "createdDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "customerPadding": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "departmentId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "departmentName": {
+        "type": "string"
+      },
+      "estimatedDeliveryAfterEventDate": {
+        "type": "boolean"
+      },
+      "id": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "itemId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "itemName": {
+        "type": "string"
+      },
+      "modifiedByUser": {
+        "type": "string"
+      },
+      "modifiedDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "modifiedDateAfter": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "name": {
+        "type": "string"
+      },
+      "retailerId": {
+        "type": "string"
+      },
+      "retailerIds": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "tokenRetailerId": {
+        "type": "string"
+      },
+      "vendorId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "version": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "wholesaleLeadTime": {
+        "type": "integer",
+        "format": "int32"
+      }
+    },
+    "upstreamRequired": []
+  },
+  "locations": {
+    "schemaName": "Location",
+    "required": [
+      "companyId",
+      "name",
+      "address1",
+      "city",
+      "country"
+    ],
+    "fields": {
+      "id": "integer",
+      "version": "integer",
+      "companyId": "integer",
+      "name": "string",
+      "address1": "string",
+      "address2": "string",
+      "city": "string",
+      "state": "string",
+      "zip": "string",
+      "country": "string",
+      "latitude": "number",
+      "longitude": "number",
+      "timeZoneId": "string",
+      "createdDate": "string",
+      "modifiedDate": "string"
+    },
+    "arrayList": false,
+    "fieldSchemas": {
+      "id": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "version": {
+        "type": "integer",
+        "format": "int32"
+      },
+      "companyId": {
+        "type": "integer",
+        "format": "int64"
+      },
+      "name": {
+        "type": "string"
+      },
+      "address1": {
+        "type": "string"
+      },
+      "address2": {
+        "type": "string"
+      },
+      "city": {
+        "type": "string"
+      },
+      "state": {
+        "type": "string"
+      },
+      "zip": {
+        "type": "string"
+      },
+      "country": {
+        "type": "string"
+      },
+      "latitude": {
+        "type": "number",
+        "minimum": -90,
+        "maximum": 90
+      },
+      "longitude": {
+        "type": "number",
+        "minimum": -180,
+        "maximum": 180
+      },
+      "timeZoneId": {
+        "type": "string"
+      },
+      "createdDate": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "modifiedDate": {
+        "type": "string",
+        "format": "date-time"
+      }
+    },
+    "upstreamRequired": []
   }
 }
