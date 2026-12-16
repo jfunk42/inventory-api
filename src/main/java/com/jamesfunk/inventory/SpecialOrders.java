@@ -3,17 +3,26 @@ package com.jamesfunk.inventory;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 final class SpecialOrders {
   static final String RETAILER = "bridal-demo:purchasing";
   static final long EMPLOYEE = 1;
+  private static final List<String> SAMPLE_CONTACTS =
+      List.of("Sample Contact A", "Sample Contact B", "Sample Contact C", "Sample Contact D");
+  private static final List<String> SAMPLE_ASSOCIATES =
+      List.of("Avery Quinn", "Morgan Reed", "Riley Chen", "Jordan Ellis");
+  private static final String BUILDER_ITEM_PREFIX = "bridal-demo:builder-";
+  private static final String BUILDER_USER = "demo-order-builder";
   private static final String ELIGIBLE =
       "t.retailerId = ? AND json_extract(t.data, '$.typeDescription') = 'Special Order'"
           + " AND coalesce(json_extract(t.data, '$.cancel'), 0) = 0";
@@ -96,8 +105,158 @@ final class SpecialOrders {
     return order(rows.get(0));
   }
 
+  ObjectNode addSample(ObjectNode input) {
+    if (!RETAILER.equals(input.path("retailerId").asText())
+        || !"Special Order".equals(input.path("typeDescription").asText())) {
+      throw new ApiException(403, "Only fictional demo special orders may be created");
+    }
+    if (input.size() != 8)
+      throw new ApiException(400, "Supply only the supported demo special-order fields");
+    int contact = sampleNumber(input, "contactId", 1, SAMPLE_CONTACTS.size());
+    int associate = sampleNumber(input, "employeeId", 1, SAMPLE_ASSOCIATES.size());
+    int paid = sampleNumber(input, "percentPaid", 0, 100);
+    Instant orderDate = sampleDate(input, "orderDate");
+    Instant eventDate = sampleDate(input, "eventDate");
+    if (eventDate.isBefore(orderDate))
+      throw new ApiException(400, "Event date must be on or after the order date");
+    JsonNode lines = input.path("lineItems");
+    if (!lines.isArray() || lines.isEmpty() || lines.size() > 12)
+      throw new ApiException(400, "Supply 1 to 12 sample order lines");
+
+    var markers = Json.MAPPER.createArrayNode();
+    for (JsonNode line : lines) {
+      JsonNode marker = line.path("itemVendorItemName");
+      JsonNode size = line.path("itemSize");
+      if (!line.isObject()
+          || line.size() != 3
+          || !marker.isTextual()
+          || !marker.textValue().matches(BUILDER_ITEM_PREFIX + "[0-4]")
+          || !size.isTextual()
+          || !size.textValue().matches("[2468]|1[02468]|20")) {
+        throw new ApiException(400, "Use only preset gowns and sizes");
+      }
+      sampleNumber(line, "quantity", 1, 10);
+      markers.add(marker.textValue());
+    }
+    var gowns = new HashMap<String, JsonNode>();
+    for (JsonNode gown :
+        db.query(
+            """
+            SELECT i.id, json_extract(i.data, '$.vendorItemName') AS marker,
+              json_extract(i.data, '$.color') AS color, json_extract(i.data, '$.currentPrice') AS price
+            FROM items i JOIN vendors v ON i.vendorId = v.id
+            WHERE json_extract(i.data, '$.retailerId') = ?
+              AND json_extract(i.data, '$.vendorItemName') IN (SELECT value FROM json_each(?))
+              AND v.code IN ('bridal-demo:atelier', 'bridal-demo:veil')
+            """,
+            RETAILER,
+            markers.toString())) {
+      if (gowns.putIfAbsent(gown.path("marker").asText(), gown) != null) {
+        throw new ApiException(503, "Demo gowns are ambiguous; no order was created");
+      }
+    }
+    var payload = Json.MAPPER.createArrayNode();
+    int total = 0;
+    for (JsonNode line : lines) {
+      String marker = line.path("itemVendorItemName").textValue();
+      JsonNode gown = gowns.get(marker);
+      if (gown == null
+          || !gown.path("price").isIntegralNumber()
+          || gown.path("price").asLong() < 1
+          || gown.path("price").asLong() > 10000
+          || !gown.path("color").isTextual()) {
+        throw new ApiException(503, "Demo gowns are not provisioned; no order was created");
+      }
+      int quantity = line.path("quantity").intValue();
+      total += gown.path("price").intValue() * quantity;
+      payload
+          .addObject()
+          .put("marker", marker)
+          .put("inventoryItemId", gown.path("id").asLong())
+          .put("quantity", quantity)
+          .put("itemSize", line.path("itemSize").textValue())
+          .put("itemColor", gown.path("color").textValue());
+    }
+    String key = UUID.randomUUID().toString();
+    String contactName = SAMPLE_CONTACTS.get(contact - 1);
+    ObjectNode header =
+        Json.MAPPER
+            .createObjectNode()
+            .put("_builderId", key)
+            .put("retailerId", RETAILER)
+            .put("typeDescription", "Special Order")
+            .put("orderDate", orderDate.toString())
+            .put("eventDate", eventDate.toString())
+            .put("contactId", contact)
+            .put("eventContactId", contact)
+            .put("contactName", contactName)
+            .put("eventContactName", contactName + " Event")
+            .put("employeeName", SAMPLE_ASSOCIATES.get(associate - 1))
+            .put("createdByUser", BUILDER_USER)
+            .put("totalAmount", total)
+            .put("balanceDue", BigDecimal.valueOf((long) total * (100 - paid), 2))
+            .put("percentPaid", paid);
+    var result =
+        db.batch(
+            List.of(
+                new Database.Query(
+                    """
+            INSERT INTO posTransactions(data)
+            SELECT json_set(?, '$.trxNumber', coalesce(max(json_extract(data, '$.trxNumber')), 100) + 1)
+            FROM posTransactions WHERE retailerId = ?
+            HAVING count(CASE WHEN json_extract(data, '$.createdByUser') = ? THEN 1 END) < 500
+            """,
+                    header.toString(),
+                    RETAILER,
+                    BUILDER_USER),
+                new Database.Query(
+                    """
+            INSERT INTO posTransactionItems(data)
+            SELECT json_object('transactionId', t.id, 'inventoryItemId', (
+                SELECT i.id FROM items i WHERE i.id = json_extract(line.value, '$.inventoryItemId')
+                  AND json_extract(i.data, '$.retailerId') = t.retailerId
+                  AND json_extract(i.data, '$.vendorItemName') = json_extract(line.value, '$.marker')),
+              'itemSize', json_extract(line.value, '$.itemSize'),
+              'itemColor', json_extract(line.value, '$.itemColor'),
+              'quantity', json_extract(line.value, '$.quantity'))
+            FROM posTransactions t, json_each(?) line
+            WHERE t.retailerId = ? AND json_extract(t.data, '$._builderId') = ?
+            ORDER BY CAST(line.key AS INTEGER)
+            """,
+                    payload.toString(),
+                    RETAILER,
+                    key),
+                new Database.Query(
+                    "SELECT * FROM posTransactions WHERE retailerId = ? AND json_extract(data, '$._builderId') = ?",
+                    RETAILER,
+                    key)));
+    if (result.get(2).isEmpty())
+      throw new ApiException(409, "The demo order limit has been reached");
+    return order(result.get(2).get(0));
+  }
+
+  private static int sampleNumber(JsonNode input, String field, int min, int max) {
+    JsonNode value = input.path(field);
+    if (value.isIntegralNumber()
+        && value.canConvertToInt()
+        && value.intValue() >= min
+        && value.intValue() <= max) return value.intValue();
+    throw new ApiException(400, "Invalid demo " + field);
+  }
+
+  private static Instant sampleDate(JsonNode input, String field) {
+    try {
+      String value = input.path(field).asText();
+      if (value.matches("\\d{4}-\\d{2}-\\d{2}T00:00:00Z")) return Instant.parse(value);
+    } catch (DateTimeParseException e) {
+      throw new ApiException(400, "Invalid demo " + field);
+    }
+    throw new ApiException(400, "Invalid demo " + field);
+  }
+
   private ObjectNode order(JsonNode row) {
     ObjectNode result = hydrate(row);
+    result.remove("_builderId");
     ArrayNode lines = result.putArray("lineItems");
     for (JsonNode line :
         db.query(

@@ -85,6 +85,10 @@ final class ApiServer implements AutoCloseable {
       }
       String resource = parts[2];
       Map<String, String> options = queryOptions(exchange.getRequestURI().getRawQuery());
+      if (resource.equals("posTransactions") && parts.length == 3 && method.equals("POST")) {
+        sendJson(exchange, 201, specialOrders.addSample(body(exchange)));
+        return;
+      }
       if (resource.equals("posTransactions") && parts.length == 4 && method.equals("GET")) {
         sendJson(
             exchange,

@@ -397,6 +397,54 @@ paths["/api/posTransactions/{id}"] = {
     responses: { 200: response(ref("POSTransaction")), ...errors },
   },
 };
+paths["/api/posTransactions"] = {
+  post: {
+    tags: ["posTransactions"],
+    summary: "Create a fictional special order from provisioned demo gowns",
+    requestBody: request({
+      type: "object",
+      additionalProperties: false,
+      required: [
+        "retailerId",
+        "typeDescription",
+        "contactId",
+        "employeeId",
+        "percentPaid",
+        "orderDate",
+        "eventDate",
+        "lineItems",
+      ],
+      properties: {
+        retailerId: { type: "string", enum: ["bridal-demo:purchasing"] },
+        typeDescription: { type: "string", enum: ["Special Order"] },
+        contactId: { ...positiveId, maximum: 4 },
+        employeeId: { ...positiveId, maximum: 4 },
+        percentPaid: { type: "integer", minimum: 0, maximum: 100 },
+        orderDate: { type: "string", format: "date-time" },
+        eventDate: { type: "string", format: "date-time" },
+        lineItems: {
+          type: "array",
+          minItems: 1,
+          maxItems: 12,
+          items: {
+            type: "object",
+            additionalProperties: false,
+            required: ["itemVendorItemName", "itemSize", "quantity"],
+            properties: {
+              itemVendorItemName: {
+                type: "string",
+                pattern: "^bridal-demo:builder-[0-4]$",
+              },
+              itemSize: { type: "string", pattern: "^([2468]|1[02468]|20)$" },
+              quantity: { ...positiveId, maximum: 10 },
+            },
+          },
+        },
+      },
+    }),
+    responses: { 201: response(ref("POSTransaction")), ...errors },
+  },
+};
 paths["/api/purchaseOrders/createForTrxItems/{employeeId}/{copyNotes}"] = {
   post: {
     tags: ["purchaseOrders"],

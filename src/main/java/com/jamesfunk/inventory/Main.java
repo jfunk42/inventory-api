@@ -25,6 +25,7 @@ public final class Main {
             "Special-order fixtures require an explicit local SQLite database");
       }
       sqlite.applyScript("demo_special_orders.sql");
+      sqlite.applyScript("demo_builder_gowns.sql");
     }
     ApiServer server =
         new ApiServer(

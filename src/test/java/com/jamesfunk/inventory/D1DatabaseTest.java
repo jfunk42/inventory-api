@@ -82,6 +82,10 @@ class D1DatabaseTest {
         var links = specialOrders.create(Json.parse("[{\"id\":910001},{\"id\":910002}]"), 1, false);
         assertEquals(links.get(0).path("purchaseOrderId"), links.get(1).path("purchaseOrderId"));
         assertEquals(2, specialOrders.list(java.util.Map.of()).path("total").intValue());
+        sqlite.applyScript("demo_builder_gowns.sql");
+        var sample = specialOrders.addSample(Json.object(ApiIntegrationTest.SAMPLE_ORDER));
+        assertEquals(2, sample.path("lineItems").size());
+        assertEquals(3, specialOrders.list(java.util.Map.of()).path("total").intValue());
       } finally {
         gateway.stop(0);
       }

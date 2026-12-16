@@ -17,6 +17,16 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 class ApiIntegrationTest {
   private static final String TOKEN = "integration-test-token-32-characters";
+  static final String SAMPLE_ORDER =
+      """
+      {"retailerId":"bridal-demo:purchasing","typeDescription":"Special Order",
+        "contactId":2,"employeeId":2,"percentPaid":25,
+        "orderDate":"2026-01-15T00:00:00Z","eventDate":"2027-06-20T00:00:00Z",
+        "lineItems":[
+          {"itemVendorItemName":"bridal-demo:builder-1","quantity":1,"itemSize":"10"},
+          {"itemVendorItemName":"bridal-demo:builder-2","quantity":2,"itemSize":"12"}
+        ]}
+      """;
   private SqliteDatabase database;
   private ApiServer server;
   private final HttpClient client = HttpClient.newHttpClient();
@@ -35,6 +45,63 @@ class ApiIntegrationTest {
   }
 
   record Reply(int status, JsonNode json) {}
+
+  @Test
+  void sampleOrderCreationUsesOnlyProvisionedGownsAndFictionalPeople() throws Exception {
+    database.applyScript("demo_special_orders.sql");
+    String path = "/api/posTransactions";
+    assertEquals(401, request("POST", path, SAMPLE_ORDER, false).status());
+    assertEquals(
+        403,
+        request(
+                "POST",
+                path,
+                SAMPLE_ORDER.replace("bridal-demo:purchasing", "other-retailer"),
+                true)
+            .status());
+    assertEquals(503, request("POST", path, SAMPLE_ORDER, true).status());
+    database.applyScript("demo_builder_gowns.sql");
+    database.applyScript("demo_builder_gowns.sql");
+    assertEquals(
+        400,
+        request("POST", path, SAMPLE_ORDER.replace("bridal-demo:builder-2", "ordinary-gown"), true)
+            .status());
+    assertEquals(
+        400,
+        request("POST", path, SAMPLE_ORDER.replace("2027-06-20", "2025-06-20"), true).status());
+    assertEquals(
+        2,
+        request("GET", path + "/unissuedSpecialOrders", null, true).json().path("total").asInt());
+    var made = request("POST", path, SAMPLE_ORDER, true);
+    assertEquals(201, made.status(), made.json().toString());
+    var order = made.json();
+    assertEquals("Sample Contact B", order.path("contactName").asText());
+    assertEquals("Morgan Reed", order.path("employeeName").asText());
+    assertEquals(6300, order.path("totalAmount").asInt());
+    assertEquals(4725, order.path("balanceDue").asInt());
+    assertEquals(
+        "Garden Lace", order.path("lineItems").get(0).path("inventoryItem").path("name").asText());
+    assertEquals("12", order.path("lineItems").get(1).path("itemSize").asText());
+    assertEquals(
+        3,
+        request("GET", path + "/unissuedSpecialOrders", null, true).json().path("total").asInt());
+    long lineId = order.path("lineItems").get(1).path("id").asLong();
+    assertEquals(
+        200,
+        request(
+                "POST",
+                "/api/purchaseOrders/createForTrxItems/1/false",
+                "[{\"id\":" + lineId + "}]",
+                true)
+            .status());
+    assertEquals(
+        12,
+        database
+            .query("SELECT sum(quantityOnHand) AS stock FROM items")
+            .get(0)
+            .path("stock")
+            .asInt());
+  }
 
   @Test
   void specialOrderPurchasingLinksAtomicallyAndKeepsPartialOrdersInTheFeed() throws Exception {

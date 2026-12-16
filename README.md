@@ -181,6 +181,14 @@ run `npm run dev`. Initialize its local D1 database with
 
 ## Cloudflare setup
 
+The optional studio order builder uses only `bridal-demo:purchasing` fixtures.
+For the hosted test site, explicitly import
+`src/main/resources/migrations/demo_builder_gowns.sql` after confirming the
+reserved `bridal-demo:builder-0` through `bridal-demo:builder-4` markers are free and
+the synthetic vendors and gown department from `demo_special_orders.sql` exist.
+Neither fixture file is a numbered migration. The builder inserts order headers
+and lines atomically without changing stock or recording payments.
+
 1. Enable Workers Paid/Containers in the intended Cloudflare account (already active
    for this deployment). Authenticate
    with `npx wrangler login`, or use an account-scoped API token. Containers, Workers
