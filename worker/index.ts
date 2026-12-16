@@ -6,6 +6,7 @@ interface Env {
   DB: D1Database;
   INVENTORY_CONTAINER: DurableObjectNamespace<InventoryContainer>;
   INVENTORY_API_TOKEN: string;
+  INVENTORY_VERSION: WorkerVersionMetadata;
 }
 
 export class D1Gateway extends WorkerEntrypoint<Env> {
@@ -128,9 +129,11 @@ export default {
       );
     }
     try {
-      return await env.INVENTORY_CONTAINER.getByName("inventory").fetch(
-        request,
-      );
+      // A previous Worker version can still have a warm container with an old image.
+      // All persistent inventory data lives in D1, so each version can start fresh.
+      return await env.INVENTORY_CONTAINER.getByName(
+        `inventory:${env.INVENTORY_VERSION.id}`,
+      ).fetch(request);
     } catch (error) {
       console.error("Inventory container request failed", error);
       return Response.json(

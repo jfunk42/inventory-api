@@ -23,6 +23,7 @@
       { "name": "INVENTORY_CONTAINER", "class_name": "InventoryContainer" },
     ],
   },
+  "version_metadata": { "binding": "INVENTORY_VERSION" },
   "exports": {
     "InventoryContainer": { "type": "durable-object", "storage": "sqlite" },
   },
