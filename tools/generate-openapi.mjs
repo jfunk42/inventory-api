@@ -302,6 +302,130 @@ paths["/api/receivingVouchers/{id}/complete"] = {
     responses: { 200: response(ref("ReceivingVoucher")), ...errors },
   },
 };
+const positiveId = { type: "integer", minimum: 1 };
+const idField = (name) => parameter(name, "path", positiveId, true);
+const employeeAndNotes = [
+  idField("employeeId"),
+  parameter("copyNotes", "path", { type: "boolean", enum: [false] }, true),
+];
+const sourceLine = {
+  type: "object",
+  required: ["id"],
+  properties: { id: positiveId },
+};
+schemas.POSTransactionItem = {
+  type: "object",
+  required: [
+    "id",
+    "inventoryItemId",
+    "itemVendorId",
+    "quantity",
+    "inventoryItem",
+  ],
+  properties: {
+    id: positiveId,
+    transactionId: positiveId,
+    inventoryItemId: positiveId,
+    itemVendorId: positiveId,
+    itemDepartmentId: { type: "integer", minimum: 0 },
+    vendorName: { type: "string" },
+    quantity: positiveId,
+    itemColor: { type: "string" },
+    itemSize: { type: "string" },
+    purchaseOrderId: { ...positiveId, nullable: true },
+    purchaseOrderItemId: { ...positiveId, nullable: true },
+    inventoryItem: ref("Item"),
+  },
+};
+schemas.POSTransaction = {
+  type: "object",
+  required: ["id", "trxNumber", "retailerId", "lineItems"],
+  properties: {
+    id: positiveId,
+    trxNumber: positiveId,
+    originalTrxNumber: positiveId,
+    retailerId: { type: "string" },
+    contactId: positiveId,
+    contactName: { type: "string" },
+    eventContactId: positiveId,
+    eventContactName: { type: "string" },
+    employeeName: { type: "string" },
+    createdByUser: { type: "string" },
+    eventDate: { type: "string", format: "date-time" },
+    orderDate: { type: "string", format: "date-time" },
+    totalAmount: { type: "number" },
+    balanceDue: { type: "number" },
+    percentPaid: { type: "number" },
+    lineItems: { type: "array", items: ref("POSTransactionItem") },
+  },
+};
+paths["/api/posTransactions/unissuedSpecialOrders"] = {
+  get: {
+    tags: ["posTransactions"],
+    summary:
+      "List demo special orders with at least one unlinked eligible line",
+    parameters: [
+      ...listParams,
+      ...["departmentId", "vendorId", "eventContactId"].map((name) =>
+        parameter(name, "query", positiveId),
+      ),
+      ...["eventDateStart", "eventDateEnd"].map((name) =>
+        parameter(name, "query", { type: "string", format: "date-time" }),
+      ),
+    ],
+    responses: {
+      200: response({
+        type: "object",
+        properties: {
+          page: positiveId,
+          size: positiveId,
+          total: { type: "integer", minimum: 0 },
+          sortField: { type: "string", enum: ["id"] },
+          sortDirection: { type: "string", enum: ["asc", "desc"] },
+          result: { type: "array", items: ref("POSTransaction") },
+        },
+      }),
+      ...errors,
+    },
+  },
+};
+paths["/api/posTransactions/{id}"] = {
+  get: {
+    tags: ["posTransactions"],
+    summary: "Read a demo special order and its PO links",
+    parameters: [idParam],
+    responses: { 200: response(ref("POSTransaction")), ...errors },
+  },
+};
+paths["/api/purchaseOrders/createForTrxItems/{employeeId}/{copyNotes}"] = {
+  post: {
+    tags: ["purchaseOrders"],
+    summary:
+      "Create one pending PO and atomically link selected same-vendor demo lines",
+    parameters: employeeAndNotes,
+    requestBody: request({
+      type: "array",
+      minItems: 1,
+      maxItems: 100,
+      items: sourceLine,
+    }),
+    responses: {
+      200: response({ type: "array", items: ref("POSTransactionItem") }),
+      ...errors,
+    },
+  },
+};
+paths[
+  "/api/purchaseOrders/{id}/addTransactionItem/{contactId}/{employeeId}/{copyNotes}"
+] = {
+  post: {
+    tags: ["purchaseOrders"],
+    summary: "Create and link a line on a compatible pending demo PO",
+    parameters: [idParam, idField("contactId"), ...employeeAndNotes],
+    requestBody: request(sourceLine),
+    responses: { 200: response(ref("POSTransactionItem")), ...errors },
+  },
+};
 paths["/health"] = {
   get: {
     summary: "Database readiness",

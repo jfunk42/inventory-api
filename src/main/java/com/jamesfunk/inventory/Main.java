@@ -18,9 +18,20 @@ public final class Main {
                   token);
           default -> throw new IllegalArgumentException("DATABASE_MODE must be sqlite or d1");
         };
+    boolean demoPurchasing = "1".equals(System.getenv("SEED_DEMO_SPECIAL_ORDERS"));
+    if (demoPurchasing) {
+      if (!(database instanceof SqliteDatabase sqlite) || System.getenv("SQLITE_URL") == null) {
+        throw new IllegalArgumentException(
+            "Special-order fixtures require an explicit local SQLite database");
+      }
+      sqlite.applyScript("demo_special_orders.sql");
+    }
     ApiServer server =
         new ApiServer(
-            database, token, Integer.parseInt(System.getenv().getOrDefault("PORT", "8080")));
+            database,
+            token,
+            Integer.parseInt(System.getenv().getOrDefault("PORT", "8080")),
+            demoPurchasing ? "127.0.0.1" : "0.0.0.0");
     Runtime.getRuntime()
         .addShutdownHook(
             new Thread(

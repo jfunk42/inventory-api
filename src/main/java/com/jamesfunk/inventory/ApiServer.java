@@ -26,17 +26,23 @@ final class ApiServer implements AutoCloseable {
   private final HttpServer server;
   private final ExecutorService executor = Executors.newFixedThreadPool(16);
   private final InventoryService service;
+  private final SpecialOrders specialOrders;
   private final Database database;
   private final byte[] token;
 
   ApiServer(Database database, String token, int port) throws IOException {
+    this(database, token, port, "0.0.0.0");
+  }
+
+  ApiServer(Database database, String token, int port, String host) throws IOException {
     if (token == null || token.length() < 24) {
       throw new IllegalArgumentException("INVENTORY_API_TOKEN must contain at least 24 characters");
     }
     this.token = token.getBytes(StandardCharsets.UTF_8);
     this.database = database;
     service = new InventoryService(database);
-    server = HttpServer.create(new InetSocketAddress("0.0.0.0", port), 128);
+    specialOrders = new SpecialOrders(database);
+    server = HttpServer.create(new InetSocketAddress(host, port), 128);
     server.setExecutor(executor);
     server.createContext("/", this::handle);
   }
@@ -78,8 +84,39 @@ final class ApiServer implements AutoCloseable {
         throw new ApiException(404, "Route not found");
       }
       String resource = parts[2];
-      Catalog.contract(resource);
       Map<String, String> options = queryOptions(exchange.getRequestURI().getRawQuery());
+      if (resource.equals("posTransactions") && parts.length == 4 && method.equals("GET")) {
+        sendJson(
+            exchange,
+            200,
+            parts[3].equals("unissuedSpecialOrders")
+                ? specialOrders.list(options)
+                : specialOrders.read(positiveId(parts[3])));
+        return;
+      }
+      if (resource.equals("purchaseOrders") && method.equals("POST")) {
+        if (parts.length == 6 && parts[3].equals("createForTrxItems")) {
+          sendJson(
+              exchange,
+              200,
+              specialOrders.create(
+                  jsonBody(exchange), positiveId(parts[4]), booleanOption(parts[5])));
+          return;
+        }
+        if (parts.length == 8 && parts[4].equals("addTransactionItem")) {
+          sendJson(
+              exchange,
+              200,
+              specialOrders.associate(
+                  positiveId(parts[3]),
+                  positiveId(parts[5]),
+                  positiveId(parts[6]),
+                  booleanOption(parts[7]),
+                  body(exchange)));
+          return;
+        }
+      }
+      Catalog.contract(resource);
       if (parts.length == 3) {
         switch (method) {
           case "POST" -> sendJson(exchange, 201, service.create(resource, body(exchange)));
@@ -189,9 +226,25 @@ final class ApiServer implements AutoCloseable {
   }
 
   private static ObjectNode body(HttpExchange exchange) throws IOException {
+    JsonNode data = jsonBody(exchange);
+    if (!(data instanceof ObjectNode object))
+      throw new ApiException(400, "Request body must be a JSON object");
+    return object;
+  }
+
+  private static JsonNode jsonBody(HttpExchange exchange) throws IOException {
     byte[] bytes = exchange.getRequestBody().readNBytes(MAX_BODY + 1);
     if (bytes.length > MAX_BODY) throw new ApiException(413, "Request body exceeds 1 MiB");
-    return Json.object(new String(bytes, StandardCharsets.UTF_8));
+    JsonNode data = Json.parse(new String(bytes, StandardCharsets.UTF_8));
+    if (data == null || data.isMissingNode())
+      throw new ApiException(400, "Request body must contain JSON");
+    return data;
+  }
+
+  private static boolean booleanOption(String value) {
+    if (!Set.of("true", "false").contains(value))
+      throw new ApiException(400, "Expected true or false");
+    return Boolean.parseBoolean(value);
   }
 
   private static Map<String, String> queryOptions(String query) {

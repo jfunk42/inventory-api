@@ -36,6 +36,97 @@ class ApiIntegrationTest {
 
   record Reply(int status, JsonNode json) {}
 
+  @Test
+  void specialOrderPurchasingLinksAtomicallyAndKeepsPartialOrdersInTheFeed() throws Exception {
+    database.applyScript("demo_special_orders.sql");
+    database.applyScript("demo_special_orders.sql");
+    String feed = "/api/posTransactions/unissuedSpecialOrders";
+    String create = "/api/purchaseOrders/createForTrxItems/1/false";
+    assertEquals(401, request("GET", feed, null, false).status());
+    assertEquals(
+        2, request("GET", feed + "?size=1&page=2", null, true).json().path("total").asInt());
+    assertEquals(
+        900002,
+        request("GET", feed + "?size=1&page=2", null, true)
+            .json()
+            .path("result")
+            .get(0)
+            .path("id")
+            .asInt());
+    assertEquals(
+        1, request("GET", feed + "?eventContactId=2", null, true).json().path("total").asInt());
+    assertEquals(400, request("POST", create, "[{\"id\":910001},{\"id\":910003}]", true).status());
+    var grouped = request("POST", create, "[{\"id\":910001},{\"id\":910002}]", true);
+    assertEquals(200, grouped.status(), grouped.json().toString());
+    assertEquals(
+        grouped.json().get(0).path("purchaseOrderId"),
+        grouped.json().get(1).path("purchaseOrderId"));
+    assertEquals(2, request("GET", feed, null, true).json().path("total").asInt());
+    assertEquals(409, request("POST", create, "[{\"id\":910001}]", true).status());
+    long po = grouped.json().get(0).path("purchaseOrderId").asLong();
+    String associate = "/api/purchaseOrders/" + po + "/addTransactionItem/";
+    assertEquals(409, request("POST", associate + "1/1/false", "{\"id\":910003}", true).status());
+    assertEquals(400, request("POST", associate + "1/1/false", "{\"id\":910004}", true).status());
+    assertEquals(200, request("POST", associate + "2/1/false", "{\"id\":910004}", true).status());
+    assertEquals(1, request("GET", feed, null, true).json().path("total").asInt());
+    assertEquals(200, request("POST", create, "[{\"id\":910003}]", true).status());
+    assertEquals(0, request("GET", feed, null, true).json().path("total").asInt());
+    assertEquals(
+        0,
+        database
+            .query("SELECT count(*) AS count FROM items WHERE quantityOnHand != 4")
+            .get(0)
+            .path("count")
+            .asInt());
+    assertEquals(
+        3,
+        database
+            .query("SELECT count(*) AS count FROM purchaseOrders")
+            .get(0)
+            .path("count")
+            .asInt());
+    assertEquals(
+        4,
+        database
+            .query("SELECT count(*) AS count FROM purchaseOrderItems")
+            .get(0)
+            .path("count")
+            .asInt());
+  }
+
+  @Test
+  void concurrentCreationCannotLeaveAnOrphanHeaderOrDuplicateOrderLink() throws Exception {
+    database.applyScript("demo_special_orders.sql");
+    String create = "/api/purchaseOrders/createForTrxItems/1/false";
+    var first = CompletableFuture.supplyAsync(() -> createSamplePo(create));
+    var second = CompletableFuture.supplyAsync(() -> createSamplePo(create));
+    assertEquals(
+        java.util.List.of(200, 409),
+        java.util.stream.Stream.of(first.join(), second.join()).sorted().toList());
+    assertEquals(
+        2,
+        database
+            .query("SELECT count(*) AS count FROM purchaseOrders")
+            .get(0)
+            .path("count")
+            .asInt());
+    assertEquals(
+        1,
+        database
+            .query("SELECT count(*) AS count FROM purchaseOrderItems")
+            .get(0)
+            .path("count")
+            .asInt());
+  }
+
+  private int createSamplePo(String path) {
+    try {
+      return request("POST", path, "[{\"id\":910001}]", true).status();
+    } catch (Exception e) {
+      throw new IllegalStateException(e);
+    }
+  }
+
   private Reply request(String method, String path, String body, boolean auth) throws Exception {
     var builder =
         HttpRequest.newBuilder(

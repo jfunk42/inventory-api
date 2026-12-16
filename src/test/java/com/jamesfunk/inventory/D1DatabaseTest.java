@@ -77,6 +77,11 @@ class D1DatabaseTest {
         assertEquals(
             1,
             service.list("items", Json.object("{}"), java.util.Map.of()).path("total").intValue());
+        sqlite.applyScript("demo_special_orders.sql");
+        var specialOrders = new SpecialOrders(d1);
+        var links = specialOrders.create(Json.parse("[{\"id\":910001},{\"id\":910002}]"), 1, false);
+        assertEquals(links.get(0).path("purchaseOrderId"), links.get(1).path("purchaseOrderId"));
+        assertEquals(2, specialOrders.list(java.util.Map.of()).path("total").intValue());
       } finally {
         gateway.stop(0);
       }
